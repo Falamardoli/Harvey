@@ -1,86 +1,122 @@
-# HARVEY — versão 0.1 (interface e avatar)
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>HARVEY — Interface 0.1</title>
+  <style>
+    :root {
+      --bg: #090d16;
+      --panel: rgba(20, 26, 42, 0.78);
+      --text: #eef3ff;
+      --muted: #aab5ce;
+      --cyan: #64d8ff;
+      --violet: #9c86ff;
+      --level: 0;
+    }
 
-Assistente pessoal de IA. Esta versão entrega o planejamento (Etapa 1) e a esfera animada.
-**Ainda não há login, conversa, IA, voz nem memória.**
+    * { box-sizing: border-box; }
 
-## 1. O que funciona
-- Esfera com rosto, flutuação, piscadas e movimento do olhar.
-- Sete estados visuais.
-- Sincronização da boca pela intensidade real do áudio (arquivo de áudio ou sinal de teste).
-- Reação da esfera ao microfone.
-- Layout para computador e celular.
+    body {
+      min-height: 100vh;
+      margin: 0;
+      overflow-x: hidden;
+      color: var(--text);
+      font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background:
+        radial-gradient(circle at 50% 38%, rgba(83, 111, 190, 0.16), transparent 26rem),
+        linear-gradient(145deg, #080b12, #111827);
+    }
 
-## 2. Requisitos
-- Node.js 22.18 ou mais novo (https://nodejs.org). Confira no terminal: `node -v`
-- VS Code
-- Chrome ou Edge atualizados
+    .shell {
+      width: min(1180px, calc(100% - 32px));
+      margin: 0 auto;
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(280px, 0.65fr);
+      align-items: center;
+      gap: 40px;
+    }
 
-## 3. Instalação e execução
-1. Extraia o `harvey.zip`.
-2. No VS Code: **Arquivo > Abrir Pasta** e escolha a pasta `harvey` (a que contém `package.json`).
-3. Abra o terminal: **Terminal > Novo Terminal**.
-4. Rode:
+    .stage {
+      min-height: 620px;
+      display: grid;
+      place-items: center;
+      position: relative;
+    }
 
-```bash
-npm install
-npm run dev
-```
+    .orb-wrap {
+      position: relative;
+      width: 390px;
+      height: 390px;
+      display: grid;
+      place-items: center;
+      animation: float 4s ease-in-out infinite;
+    }
 
-5. Abra http://localhost:3000 no navegador.
-6. Para parar, pressione `Ctrl + C` no terminal.
+    .orb {
+      position: relative;
+      width: 300px;
+      height: 300px;
+      border-radius: 50%;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 35% 25%, rgba(255, 255, 255, 0.95), transparent 8%),
+        radial-gradient(circle at 62% 65%, rgba(69, 178, 255, 0.5), transparent 40%),
+        radial-gradient(circle at 48% 48%, #7187d8 0, #384a88 38%, #171c39 70%, #090c19 100%);
+      border: 1px solid rgba(180, 223, 255, 0.48);
+      box-shadow:
+        0 0 26px rgba(123, 177, 255, 0.7),
+        0 0 80px rgba(91, 113, 255, 0.25),
+        inset -28px -24px 50px rgba(4, 7, 28, 0.72),
+        inset 18px 12px 40px rgba(191, 229, 255, 0.18);
+      transition: filter 300ms ease, box-shadow 300ms ease;
+    }
 
-## 4. Como testar
-| Ação | Resultado esperado |
-|---|---|
-| Sinal de teste | Boca abre e fecha acompanhando os pulsos; depois volta ao repouso. O sinal é um zumbido, não é voz |
-| Abrir áudio (MP3/WAV com fala) | Boca acompanha o volume da gravação |
-| Testar microfone | O navegador pede permissão; brilho e anel reagem à sua voz |
-| Parar | Áudio e microfone são desligados |
-| Botões de estado | Muda só a aparência |
-| Abrir um arquivo que não é áudio | Estado de erro e botão "Tentar novamente" |
+    .orb::before {
+      content: "";
+      position: absolute;
+      inset: -35%;
+      background: conic-gradient(
+        from 20deg,
+        transparent,
+        rgba(123, 215, 255, 0.14),
+        transparent 24%,
+        rgba(174, 128, 255, 0.12),
+        transparent 58%
+      );
+      animation: spin 14s linear infinite;
+    }
 
-Testes e checagem de tipos:
+    .eye {
+      position: absolute;
+      z-index: 2;
+      top: 125px;
+      width: 39px;
+      height: 25px;
+      border-radius: 50%;
+      background: #060713;
+      box-shadow: inset 0 -5px 12px rgba(89, 149, 255, 0.3);
+      transform-origin: center;
+      animation: blink 5.2s infinite;
+    }
 
-```bash
-npm test
-npm run typecheck
-npm run build
-```
+    .eye.left { left: 82px; }
+    .eye.right { right: 82px; }
 
-## 5. Como a boca funciona
-1. O som passa por um `AnalyserNode` (Web Audio API).
-2. A cada quadro (`requestAnimationFrame`) calculamos o volume médio (RMS) em `src/lib/audio/level.ts`.
-3. O valor vira um número de 0 a 1, suavizado, gravado na variável CSS `--level`.
-4. O CSS usa `--level` para definir a altura da boca.
+    .pupil {
+      position: absolute;
+      width: 8px;
+      height: 8px;
+      left: 15px;
+      top: 8px;
+      border-radius: 50%;
+      background: #dff7ff;
+      box-shadow: 0 0 8px #82dfff;
+      animation: look 6s ease-in-out infinite;
+    }
 
-É sincronização por **amplitude**: a boca segue o volume, não o formato de cada letra.
-
-A voz do navegador (`SpeechSynthesis`) não entrega o áudio para análise. Por isso a fala do Harvey usará um
-serviço de TTS no servidor, que devolve um arquivo de áudio, reproduzido pela mesma função `play`.
-
-## 6. Configuração, Supabase, migrações e APIs
-Nada disso é necessário na versão 0.1. O arquivo `.env.example` já lista as variáveis.
-Quando chegar a hora: copie para `.env.local` (na raiz, ao lado do `package.json`) e preencha.
-O `.gitignore` impede que `.env.local` vá para o GitHub. A criação do projeto Supabase e o SQL
-das tabelas virão na Etapa 3; as chaves de IA, na Etapa 5.
-
-## 7. Publicação
-Dá para publicar na Vercel: envie a pasta para um repositório no GitHub e importe em https://vercel.com.
-Use HTTPS, exigido pelo microfone. Como ainda não há login, a página fica aberta a qualquer visitante.
-
-## 8. Solução de problemas
-| Problema | O que fazer |
-|---|---|
-| `npm` não é reconhecido | Instale o Node.js e reabra o VS Code |
-| PowerShell diz que a execução de scripts está desabilitada | Use o terminal "Command Prompt" no VS Code |
-| Porta 3000 ocupada | Use o endereço que o terminal mostrar, ou `npm run dev -- -p 3001` |
-| Microfone negado | Clique no ícone ao lado do endereço, permita e recarregue |
-| Microfone não funciona pelo celular usando o IP do PC | Navegadores exigem HTTPS fora de `localhost` |
-| Animações quase paradas | Verifique se "reduzir movimento" está ativo no sistema |
-
-## 9. Limitações conhecidas
-- Nada é salvo; recarregar a página reinicia tudo.
-- Não há reconhecimento de fala nem palavra de ativação nesta versão.
-- "Rede disponível" indica só o que o navegador informa sobre a rede, não a conexão com um servidor.
-
-Arquitetura completa: `docs/ARQUITETURA.md`.
+    .mouth {
+      position: absolute;
+      z*
+
