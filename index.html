@@ -236,11 +236,27 @@
     @media (prefers-reduced-motion: reduce) {
       .orb-wrap, .orb::before, .pupil { animation: none; }
     }
+    dialog input[type="url"], dialog input[type="password"], dialog input[type="text"] { width: 62%; min-width: 0; font-size: 16px; }
+    [hidden] { display: none !important; }
+    .warn { color: #fcd34d; }
+    .msg { white-space: normal; }
+    .msg.user .body { white-space: pre-wrap; }
+    .msg p, .msg h4, .msg ul, .msg ol { margin: 4px 0; }
+    .msg ul, .msg ol { padding-left: 20px; }
+    .msg pre { overflow-x: auto; padding: 8px; border-radius: 8px; background: #060713; font-size: 12px; }
+    .msg a { color: var(--cyan); }
+    .msg small { display: block; margin-top: 6px; color: var(--muted); }
+    .msg button { min-height: 30px; margin-top: 6px; padding: 3px 10px; font-size: 12px; }
+    .msg iframe { width: 100%; height: 64px; border: 0; margin-top: 6px; }
+    .msg, .messages > * { flex-shrink: 0; }
+    .tools { justify-content: flex-end; margin-bottom: 6px; }
+    .tools button { min-height: 32px; padding: 3px 10px; font-size: 12px; }
+    .orb[data-state="tts-estimado"] .mouth { transition: height 80ms; }
   </style>
 </head>
 <body>
   <header>
-    <div><span class="brand">HARVEY</span><span class="badge">Modo demonstração · sem login</span></div>
+    <div><span class="brand">HARVEY</span><span class="badge">Sem login · conversa não é salva</span></div>
     <button class="icon" id="openSettings" type="button" aria-label="Configurações" title="Configurações">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
     </button>
@@ -261,12 +277,14 @@
     <section class="chat" aria-label="Conversa">
       <h1>Conversa</h1>
       <div class="messages" id="messages" aria-live="polite">
-        <div class="msg"><b>Harvey</b>Olá! Esta é uma demonstração da interface. A inteligência artificial ainda não está conectada.</div>
+        <div class="msg"><b>Harvey</b>Olá! Sou o Harvey. Para conversar comigo, configure o Google Gemini na engrenagem.</div>
       </div>
-      <div class="typing" id="typing"></div>
+      <div class="typing" id="typing" role="status"></div>
+      <div class="row tools"><button type="button" id="hush">Parar fala</button><button type="button" id="clear">Limpar conversa</button></div>
       <form id="form">
         <input id="input" autocomplete="off" maxlength="2000" placeholder="Digite sua mensagem" aria-label="Mensagem">
-        <button type="submit">Enviar</button>
+        <button type="submit" id="send">Enviar</button>
+        <button type="button" id="cancel" hidden>Cancelar</button>
       </form>
       <noscript><p>Ative o JavaScript para usar o chat.</p></noscript>
     </section>
@@ -275,13 +293,31 @@
   <dialog id="settings" aria-labelledby="settingsTitle">
     <div class="head"><h2 id="settingsTitle">Configurações</h2><button type="button" id="closeSettings">Fechar</button></div>
 
+    <h3>Google Gemini API</h3>
+    <p>Estado: <strong id="connection">Não configurado</strong></p>
+    <label>Conexão <select id="mode"><option value="backend">Backend seguro</option><option value="personal">Chave própria</option></select></label>
+    <div id="backendBox">
+      <label>Endereço <input type="url" id="backendUrl" placeholder="https://...workers.dev"></label>
+      <label>Código de acesso <input type="password" id="accessCode" autocomplete="off"></label>
+    </div>
+    <div id="personalBox" hidden>
+      <p class="warn"><b>Modo pessoal — chave própria no navegador (não recomendado para uso público).</b> O armazenamento local não protege a chave contra o navegador, scripts, extensões ou outras páginas publicadas em falamardoli.github.io. As requisições saem direto do navegador e podem expor a credencial.</p>
+      <label>Sua chave <input type="password" id="apiKey" autocomplete="off" spellcheck="false"></label>
+      <div class="row"><button type="button" id="reveal">Mostrar</button></div>
+    </div>
+    <div class="row"><button type="button" id="saveKey">Salvar</button><button type="button" id="testKey">Testar conexão</button><button type="button" id="removeKey">Remover</button></div>
+    <label>Modelo <select id="model"></select></label>
+    <label>Pesquisa <select id="search"><option value="auto">Automática</option><option value="always">Modo pesquisa</option><option value="off">Desligada (modo normal)</option></select></label>
+    <p>A pesquisa e a voz do Gemini podem gerar cobrança ou ter cota própria. No plano gratuito, o Google pode usar e revisar o que você envia: não envie dados sensíveis.</p>
+
     <h3>Voz</h3>
     <label>Ler respostas em voz alta <input type="checkbox" id="speak"></label>
-    <label>Voz <select id="voice"></select></label>
+    <label>Motor <select id="engine"><option value="browser">Navegador</option><option value="gemini">Gemini TTS</option></select></label>
+    <label>Voz do navegador <select id="voice"></select></label>
     <label>Velocidade <input type="range" id="rate" min="0.6" max="1.6" step="0.1" value="1"></label>
     <label>Volume <input type="range" id="volume" min="0" max="1" step="0.1" value="1"></label>
     <div class="row"><button type="button" id="testVoice">Testar voz</button></div>
-    <p>Com a voz do navegador, o movimento da boca é aproximado.</p>
+    <p>Voz do navegador: a boca é <b>estimada</b>. Gemini TTS: a boca segue o volume real do áudio. Velocidade vale só para a voz do navegador.</p>
 
     <h3>Microfone e áudio</h3>
     <div class="row">
@@ -298,13 +334,15 @@
     <label>Reduzir animações <input type="checkbox" id="calm"></label>
 
     <h3>Integrações</h3>
-    <p>IA (OpenAI, Claude, Gemini): não configurada.<br>Login e memória (Supabase): não configurados.</p>
+    <p>Gemini: veja a seção acima.<br>OpenAI e Claude: não integrados.<br>Login e memória (Supabase): não existem ainda.</p>
     <p>Nunca coloque chaves privadas neste arquivo ou no GitHub: o GitHub Pages é público. Elas precisam ficar em um servidor protegido.</p>
 
     <h3>Sobre</h3>
-    <p>HARVEY 0.1: demonstração da interface. As mensagens somem ao recarregar a página.</p>
+    <p>HARVEY 0.2: chat com Google Gemini. As mensagens somem ao recarregar a página.</p>
   </dialog>
 
+  <script src="./texto.js"></script>
+  <script src="./gemini.js"></script>
   <script>
     (function () {
       "use strict";
@@ -335,10 +373,23 @@
       var audioContext = null;
       var release = null;
       var session = 0;
+      var speechRequest = null;
+      var decay = null;
+      var memoryKeys = {}; // usado se o armazenamento do navegador estiver bloqueado
+      var audio = { unlock: function () {}, playSpeech: function () {} };
+
+      function stored(key) { return key in memoryKeys ? memoryKeys[key] : load(key, ""); }
+      function geminiSettings() {
+        return { mode: $("mode").value, key: stored("geminiKey"), backendUrl: stored("backendUrl"), accessCode: stored("accessCode") };
+      }
+      function warn(message) { $("typing").textContent = message; $("audioInfo").textContent = message; }
 
       function stopAll() {
         session += 1;
         utterance = null;
+        if (speechRequest) speechRequest.abort();
+        speechRequest = null;
+        clearInterval(decay);
         if (hasTTS) speechSynthesis.cancel();
         if (release) release();
         release = null;
@@ -347,54 +398,276 @@
         setState("idle");
       }
 
-      function speak(text) {
-        if (!hasTTS) { $("audioInfo").textContent = "Este navegador não tem síntese de voz."; return; }
+      function pickVoice() {
+        var voices = speechSynthesis.getVoices();
+        var wanted = $("voice").value;
+        var br = voices.filter(function (v) { return /^pt[-_]br/i.test(v.lang); });
+        return voices.filter(function (v) { return v.name === wanted; })[0] ||
+          br.filter(function (v) { return /natural|neural|online|google/i.test(v.name); })[0] || br[0];
+      }
+
+      function speakBrowser(text) {
+        if (!hasTTS) { warn("Este navegador não tem síntese de voz."); return; }
         stopAll();
-        var current = new SpeechSynthesisUtterance(text);
-        utterance = current;
-        current.lang = "pt-BR";
-        var chosen = speechSynthesis.getVoices().filter(function (v) { return v.name === $("voice").value; })[0];
-        if (chosen) { current.voice = chosen; current.lang = chosen.lang; }
-        current.rate = Number($("rate").value);
-        current.volume = Number($("volume").value);
-        current.onstart = function () { if (utterance === current) setState("tts", "Falando (boca aproximada)."); };
-        current.onend = current.onerror = function () { if (utterance === current) { utterance = null; setState("idle"); } };
-        speechSynthesis.speak(current);
+        var mine = session;
+        var parts = HarveyText.splitForSpeech(text, 220);
+        var level = 0;
+        decay = setInterval(function () {
+          if (orb.dataset.state !== "tts-estimado") return;
+          level *= 0.7;
+          setLevel(level);
+        }, 60);
+        (function next() {
+          if (mine !== session) return;
+          if (!parts.length) { stopAll(); return; }
+          var current = new SpeechSynthesisUtterance(parts.shift());
+          utterance = current;
+          current.lang = "pt-BR";
+          var chosen = pickVoice();
+          if (chosen) { current.voice = chosen; current.lang = chosen.lang; }
+          current.rate = Number($("rate").value);
+          current.volume = Number($("volume").value);
+          current.onstart = function () { if (utterance === current && orb.dataset.state !== "tts-estimado") setState("tts", "Falando (boca estimada)."); };
+          current.onboundary = function () {
+            if (utterance !== current) return;
+            setState("tts-estimado", "Falando (boca estimada pelas palavras).");
+            level = 0.8;
+            setLevel(level);
+          };
+          current.onend = function () { if (utterance === current) next(); };
+          current.onerror = function (event) {
+            if (utterance !== current) return;
+            stopAll();
+            warn(event.error === "not-allowed" ? "O navegador bloqueou o áudio. Toque em Ouvir." : "Falha na voz do navegador.");
+          };
+          speechSynthesis.speak(current);
+        })();
+      }
+
+      /* Recebe o texto original e fala somente a versão limpa. */
+      function speak(original) {
+        var text = window.HarveyText ? HarveyText.cleanTextForSpeech(original) : "";
+        if (!text) return;
+        $("typing").textContent = "";
+        if ($("engine").value !== "gemini" || !window.HarveyGemini) { speakBrowser(text); return; }
+        stopAll();
+        var mine = session;
+        var request = speechRequest = new AbortController();
+        audio.unlock();
+        setState("processing", "Gerando a voz…");
+        HarveyGemini.speech(geminiSettings(), text.slice(0, 4000), request.signal).then(function (result) {
+          if (mine !== session) return;
+          speechRequest = null;
+          if (text.length > 4000) warn("A voz do Gemini leu apenas o começo da resposta.");
+          audio.playSpeech(result);
+        }).catch(function (error) {
+          if (mine !== session) return;
+          speakBrowser(text);
+          warn("Voz do Gemini indisponível: " + error.message + " Usando a voz do navegador.");
+        });
       }
 
       start("chat", function () {
-        function add(author, text, mine) {
-          var box = document.createElement("div");
-          var name = document.createElement("b");
-          box.className = mine ? "msg user" : "msg";
-          name.textContent = author;
-          box.appendChild(name);
-          box.appendChild(document.createTextNode(text)); // texto puro: sem risco de injetar HTML
-          $("messages").appendChild(box);
-          $("messages").scrollTop = $("messages").scrollHeight;
+        var history = [];
+        var current = null;
+
+        function scroll() { $("messages").scrollTop = $("messages").scrollHeight; }
+        function make(parent, tag, text) {
+          var el = document.createElement(tag);
+          if (text !== undefined) el.textContent = text;
+          parent.appendChild(el);
+          return el;
         }
-        var busy = false;
+        function add(author, text, mine) {
+          var box = make($("messages"), "div");
+          box.className = mine ? "msg user" : "msg";
+          make(box, "b", author);
+          var body = make(box, "div", text);
+          body.className = "body";
+          scroll();
+          return { box: box, body: body };
+        }
+        function button(parent, label, action) {
+          var el = make(parent, "button", label);
+          el.type = "button";
+          el.addEventListener("click", action);
+        }
+        function link(parent, source) {
+          var el = make(make(parent, "li"), "a", source.title);
+          el.href = source.uri;
+          el.target = "_blank";
+          el.rel = "noopener noreferrer";
+        }
+        function decorate(message, result, search) {
+          if (result.notice) make(message.box, "small", result.notice);
+          if (result.searched) {
+            make(message.box, "small", result.sources.length ? "Pesquisado no Google. Fontes:" : "Pesquisado no Google. A API não devolveu links de fontes.");
+            if (result.sources.length) {
+              var list = make(message.box, "ol");
+              result.sources.forEach(function (source) { link(list, source); });
+            }
+            if (result.suggestions) {
+              // Sugestões de Pesquisa exigidas pelo Google, isoladas e sem permissão de script
+              var frame = document.createElement("iframe");
+              frame.title = "Sugestões de pesquisa do Google";
+              frame.setAttribute("sandbox", "allow-popups allow-popups-to-escape-sandbox");
+              frame.srcdoc = '<base target="_blank">' + result.suggestions;
+              message.box.appendChild(frame);
+            }
+          } else if (search !== "off") {
+            make(message.box, "small", "Esta resposta não usou pesquisa na internet.");
+          }
+          button(message.box, "Ouvir", function () { speak(result.text); });
+        }
+
+        function busy(on) {
+          $("send").disabled = on;
+          $("send").hidden = on;
+          $("cancel").hidden = !on;
+        }
+
+        function ask(text) {
+          if (current) return;
+          if (!window.HarveyGemini || !window.HarveyText) {
+            add("Harvey", "Os arquivos gemini.js e texto.js não carregaram. Confira se estão no repositório, ao lado do index.html.");
+            return;
+          }
+          var request = current = new AbortController();
+          var search = $("search").value;
+          stopAll();
+          if ($("speak").checked) audio.unlock();
+          busy(true);
+          $("typing").textContent = "Harvey está pensando…";
+          setState("processing", "Processando…");
+          var reply = add("Harvey", "…");
+          HarveyGemini.chat({
+            settings: geminiSettings(), model: $("model").value, search: search, signal: request.signal,
+            history: history.concat([{ role: "user", text: text }]),
+            onText: function (partial) { if (current === request) { reply.body.textContent = partial; scroll(); } }
+          }).then(function (result) {
+            if (current !== request) return;
+            history.push({ role: "user", text: text }, { role: "model", text: result.text });
+            history = history.slice(-40);
+            HarveyText.renderMarkdown(reply.body, result.text);
+            decorate(reply, result, search);
+            $("typing").textContent = "";
+            if (orb.dataset.state === "processing") setState("idle");
+            if ($("speak").checked) {
+              try { speak(result.text); } catch (error) { console.error(error); setState("idle"); }
+            }
+            scroll();
+          }).catch(function (error) {
+            if (current !== request) return;
+            var cancelled = error.code === "CANCEL";
+            reply.body.textContent = error.code ? error.message : "Algo deu errado ao processar a resposta.";
+            if (!cancelled) button(reply.box, "Tentar novamente", function () { if (!current) { reply.box.remove(); ask(text); } });
+            $("typing").textContent = "";
+            setState(cancelled ? "idle" : "error", cancelled ? "" : "Não consegui responder.");
+            scroll();
+          }).then(function () {
+            if (current === request) { current = null; busy(false); }
+          });
+        }
+
         $("form").addEventListener("submit", function (event) {
           event.preventDefault();
           var text = $("input").value.trim();
-          if (!text || busy) return;
-          busy = true;
+          if (!text || current) return;
           add("Você", text, true);
           $("input").value = "";
-          $("typing").textContent = "Harvey está processando…";
-          stopAll();
-          setState("processing", "Processando…");
-          setTimeout(function () {
-            var reply = "Recebi sua mensagem, mas a integração com a inteligência artificial ainda precisa ser configurada.";
-            busy = false;
-            $("typing").textContent = "";
-            if (orb.dataset.state === "processing") setState("idle");
-            add("Harvey", reply, false);
-            if ($("speak").checked) {
-              try { speak(reply); } catch (error) { console.error(error); setState("idle"); }
-            }
-          }, 600);
+          ask(text);
         });
+        $("cancel").addEventListener("click", function () { if (current) current.abort(); });
+        $("hush").addEventListener("click", stopAll);
+        $("clear").addEventListener("click", function () {
+          if (current) current.abort();
+          current = null;
+          busy(false);
+          history = [];
+          stopAll();
+          $("typing").textContent = "";
+          $("messages").textContent = "";
+          add("Harvey", "Conversa apagada.");
+        });
+      });
+
+      start("gemini", function () {
+        var models = HarveyGemini.CONFIG.models;
+        var test = null;
+        [[models.principal, "3.8 Flash (padrão)"], [models.rapido, "3.5 Flash-Lite (rápido)"], [models.complexo, "4 Argon (complexo)"], [models.alternativo, "3.6 Flash (alternativo)"]]
+          .forEach(function (m) { $("model").add(new Option(m[1], m[0])); });
+
+        function status(text) { $("connection").textContent = text; }
+        function refresh() {
+          if (test) test.abort();
+          test = null;
+          var personal = $("mode").value === "personal";
+          $("personalBox").hidden = !personal;
+          $("backendBox").hidden = personal;
+          $("apiKey").placeholder = stored("geminiKey") ? "Chave salva (oculta)" : "Cole sua chave";
+          $("accessCode").placeholder = stored("accessCode") ? "Código salvo (oculto)" : "Código do backend";
+          $("backendUrl").value = stored("backendUrl");
+          status(HarveyGemini.isConfigured(geminiSettings()) ? "Configurado, não testado" : "Não configurado");
+        }
+        ["mode", "model", "search", "engine"].forEach(function (id) {
+          var saved = load(id, "");
+          if (saved) $(id).value = saved;
+          if (!$(id).value) $(id).selectedIndex = 0;
+          $(id).addEventListener("change", function () { save(id, $(id).value); if (id === "mode" || id === "model") refresh(); });
+        });
+
+        function keep(key, value) {
+          memoryKeys[key] = value;
+          save(key, value);
+          if (load(key, null) === value) delete memoryKeys[key];
+        }
+        function drop(key) {
+          delete memoryKeys[key];
+          try { localStorage.removeItem("harvey." + key); } catch (e) { /* armazenamento bloqueado */ }
+        }
+        function hide() { $("apiKey").type = "password"; $("reveal").textContent = "Mostrar"; }
+        function commit() {
+          if ($("mode").value === "personal") {
+            var key = $("apiKey").value.trim();
+            if (key) keep("geminiKey", key);
+            $("apiKey").value = "";
+            hide();
+          } else {
+            keep("backendUrl", $("backendUrl").value.trim());
+            var code = $("accessCode").value.trim();
+            if (code) keep("accessCode", code);
+            $("accessCode").value = "";
+          }
+          refresh();
+        }
+        $("saveKey").addEventListener("click", commit);
+        $("reveal").addEventListener("click", function () {
+          var show = $("apiKey").type === "password";
+          $("apiKey").type = show ? "text" : "password";
+          $("reveal").textContent = show ? "Ocultar" : "Mostrar";
+        });
+        $("removeKey").addEventListener("click", function () {
+          if ($("mode").value === "personal") drop("geminiKey");
+          else { drop("backendUrl"); drop("accessCode"); }
+          $("apiKey").value = $("accessCode").value = "";
+          hide();
+          refresh();
+        });
+        $("testKey").addEventListener("click", function () {
+          var typed = $("mode").value === "personal" ? $("apiKey").value : $("accessCode").value || $("backendUrl").value.trim() !== stored("backendUrl");
+          if (typed) commit();
+          if (test) test.abort();
+          var mine = test = new AbortController();
+          status("Conectando…");
+          HarveyGemini.testConnection(geminiSettings(), $("model").value, mine.signal).then(function () {
+            if (test === mine) status("Conectado");
+          }).catch(function (error) {
+            if (test !== mine) return;
+            var titles = { CONFIG: "Não configurado", KEY: "Chave inválida", ACCESS: "Acesso recusado", QUOTA: "Limite atingido", MODEL: "Modelo indisponível" };
+            status((titles[error.code] || "Erro de conexão") + ". " + error.message);
+          });
+        });
+        refresh();
       });
 
       start("configurações", function () {
@@ -420,7 +693,8 @@
 
       start("voz", function () {
         if (!hasTTS) {
-          ["speak", "voice", "rate", "volume", "testVoice"].forEach(function (id) { $(id).disabled = true; });
+          ["voice", "rate"].forEach(function (id) { $(id).disabled = true; });
+          $("testVoice").addEventListener("click", function () { speak("Estou aqui! Como posso ajudar?"); });
           return;
         }
         function fill() {
@@ -473,7 +747,21 @@
 
         function begin() { stopAll(); $("audioInfo").textContent = ""; return session; }
 
-        function play(makeBuffer) {
+        audio.unlock = function () { try { context().catch(function () {}); } catch (e) { /* sem Web Audio */ } };
+        audio.playSpeech = function (result) {
+          play(function (ctx) {
+            var bytes = result.bytes;
+            var wav = String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]) === "RIFF";
+            if (wav || !/l16|pcm/i.test(result.mimeType)) return ctx.decodeAudioData(bytes.buffer);
+            var view = new DataView(bytes.buffer);
+            var buffer = ctx.createBuffer(1, Math.floor(bytes.length / 2), 24000);
+            var data = buffer.getChannelData(0);
+            for (var i = 0; i < data.length; i++) data[i] = view.getInt16(i * 2, true) / 32768;
+            return buffer;
+          }, Number($("volume").value));
+        };
+
+        function play(makeBuffer, volume) {
           var mine = begin();
           Promise.resolve().then(context).then(function (ctx) {
             return Promise.resolve(makeBuffer(ctx)).then(function (buffer) {
@@ -481,14 +769,20 @@
               var node = ctx.createBufferSource();
               node.buffer = buffer;
               var meter = watch(ctx, node);
-              meter.analyser.connect(ctx.destination);
-              release = function () { node.onended = null; node.stop(); meter.end(); };
+              var gain = ctx.createGain();
+              gain.gain.value = volume === undefined ? 1 : volume;
+              meter.analyser.connect(gain);
+              gain.connect(ctx.destination);
+              release = function () { node.onended = null; node.stop(); meter.end(); gain.disconnect(); };
               node.onended = stopAll;
               node.start();
               setState("speaking", "Reproduzindo áudio.");
               $("audioInfo").textContent = "Reproduzindo. Feche o painel para ver a boca.";
             });
           }).catch(function (error) { console.error(error); fail(mine, "Não consegui reproduzir esse áudio."); });
+          setTimeout(function () {
+            if (mine === session && audioContext && audioContext.state === "suspended") fail(mine, "O navegador bloqueou o áudio. Toque em Ouvir.");
+          }, 1500);
         }
 
         $("signal").addEventListener("click", function () {
