@@ -1,0 +1,840 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>HARVEY — Interface 0.1</title>
+  <style>
+    :root {
+      --bg: #090d16;
+      --panel: rgba(20, 26, 42, 0.78);
+      --text: #eef3ff;
+      --muted: #aab5ce;
+      --cyan: #64d8ff;
+      --violet: #9c86ff;
+      --level: 0;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      overflow-x: hidden;
+      color: var(--text);
+      font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background:
+        radial-gradient(circle at 50% 38%, rgba(83, 111, 190, 0.16), transparent 26rem),
+        linear-gradient(145deg, #080b12, #111827);
+    }
+
+    .shell {
+      width: min(1180px, calc(100% - 32px));
+      margin: 0 auto;
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(280px, 0.65fr);
+      align-items: center;
+      gap: 40px;
+    }
+
+    .stage {
+      min-height: 620px;
+      display: grid;
+      place-items: center;
+      position: relative;
+    }
+
+    .orb-wrap {
+      position: relative;
+      width: 390px;
+      height: 390px;
+      display: grid;
+      place-items: center;
+      animation: float 4s ease-in-out infinite;
+    }
+
+    .orb {
+      position: relative;
+      width: 300px;
+      height: 300px;
+      border-radius: 50%;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 35% 25%, rgba(255, 255, 255, 0.95), transparent 8%),
+        radial-gradient(circle at 62% 65%, rgba(69, 178, 255, 0.5), transparent 40%),
+        radial-gradient(circle at 48% 48%, #7187d8 0, #384a88 38%, #171c39 70%, #090c19 100%);
+      border: 1px solid rgba(180, 223, 255, 0.48);
+      box-shadow:
+        0 0 26px rgba(123, 177, 255, 0.7),
+        0 0 80px rgba(91, 113, 255, 0.25),
+        inset -28px -24px 50px rgba(4, 7, 28, 0.72),
+        inset 18px 12px 40px rgba(191, 229, 255, 0.18);
+      transition: filter 300ms ease, box-shadow 300ms ease;
+    }
+
+    .orb::before {
+      content: "";
+      position: absolute;
+      inset: -35%;
+      background: conic-gradient(
+        from 20deg,
+        transparent,
+        rgba(123, 215, 255, 0.14),
+        transparent 24%,
+        rgba(174, 128, 255, 0.12),
+        transparent 58%
+      );
+      animation: spin 14s linear infinite;
+    }
+
+    .eye {
+      position: absolute;
+      z-index: 2;
+      top: 125px;
+      width: 39px;
+      height: 25px;
+      border-radius: 50%;
+      background: #060713;
+      box-shadow: inset 0 -5px 12px rgba(89, 149, 255, 0.3);
+      transform-origin: center;
+      animation: blink 5.2s infinite;
+    }
+
+    .eye.left { left: 82px; }
+    .eye.right { right: 82px; }
+
+    .pupil {
+      position: absolute;
+      width: 8px;
+      height: 8px;
+      left: 15px;
+      top: 8px;
+      border-radius: 50%;
+      background: #dff7ff;
+      box-shadow: 0 0 8px #82dfff;
+      animation: look 6s ease-in-out infinite;
+    }
+
+    .mouth {
+      position: absolute;
+      z-index: 2;
+      left: 50%;
+      top: 188px;
+      width: calc(64px - var(--level) * 14px);
+      height: calc(7px + var(--level) * 38px);
+      transform: translateX(-50%);
+      border-radius: 999px;
+      background: #060713;
+      border: 2px solid #bfeaff;
+      box-shadow: 0 0 10px rgba(130, 223, 255, 0.8), inset 0 -5px 12px rgba(89, 149, 255, 0.45);
+    }
+
+    @keyframes float { 50% { transform: translateY(-16px); } }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes blink { 0%, 93%, 97%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.08); } }
+    @keyframes look {
+      0%, 35%, 100% { transform: translate(0, 0); }
+      45%, 60% { transform: translate(6px, -1px); }
+      70%, 85% { transform: translate(-6px, 1px); }
+    }
+    @keyframes think { 50% { filter: hue-rotate(55deg) brightness(1.2); } }
+    @keyframes talk { from { height: 8px; } to { height: 28px; } }
+
+    .orb[data-state="listening"] { box-shadow: 0 0 calc(30px + var(--level) * 60px) var(--cyan), inset -28px -24px 50px rgba(4, 7, 28, 0.72); }
+    .orb[data-state="listening"] .mouth { height: 7px; width: 64px; }
+    .orb[data-state="processing"] { animation: think 1s ease-in-out infinite; }
+    .orb[data-state="processing"]::before { animation-duration: 1.5s; }
+    .orb[data-state="error"] { box-shadow: 0 0 40px #f87171, inset -28px -24px 50px rgba(4, 7, 28, 0.72); }
+    /* Voz do navegador: movimento aproximado, não é análise do áudio */
+    .orb[data-state="tts"] .mouth { animation: talk 0.18s ease-in-out infinite alternate; }
+
+    .status { position: absolute; bottom: 24px; left: 0; right: 0; margin: 0; text-align: center; color: var(--muted); }
+
+    header {
+      position: fixed;
+      z-index: 10;
+      inset: 0 0 auto 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 14px 20px;
+      pointer-events: none;
+    }
+    header > * { pointer-events: auto; }
+    .brand { font-weight: 700; letter-spacing: 0.4em; }
+    .badge { margin-left: 10px; padding: 3px 9px; border: 1px solid rgba(180, 223, 255, 0.3); border-radius: 99px; font-size: 11px; letter-spacing: normal; color: var(--muted); }
+
+    button, input, select {
+      font: inherit;
+      color: var(--text);
+      border: 1px solid rgba(180, 223, 255, 0.25);
+      border-radius: 12px;
+      background: rgba(30, 40, 66, 0.85);
+      min-height: 42px;
+      padding: 8px 14px;
+    }
+    button { cursor: pointer; }
+    button:hover:not(:disabled) { border-color: var(--cyan); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    :focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+    .icon { width: 44px; height: 44px; padding: 9px; }
+    .icon svg { width: 100%; height: 100%; display: block; }
+
+    .chat {
+      display: flex;
+      flex-direction: column;
+      height: min(620px, calc(100vh - 110px));
+      min-height: 380px;
+      background: var(--panel);
+      border: 1px solid rgba(180, 223, 255, 0.16);
+      border-radius: 22px;
+      padding: 16px;
+    }
+    .chat h1 { margin: 0 0 10px; font-size: 16px; }
+    .messages { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+    .msg { max-width: 90%; padding: 10px 13px; border-radius: 14px; white-space: pre-wrap; overflow-wrap: anywhere; background: rgba(60, 72, 112, 0.5); align-self: flex-start; }
+    .msg.user { align-self: flex-end; background: rgba(54, 104, 190, 0.55); }
+    .msg b { display: block; font-size: 11px; color: var(--cyan); margin-bottom: 3px; }
+    .typing { color: var(--muted); font-size: 13px; min-height: 22px; padding: 3px 0; }
+    form { display: flex; gap: 8px; }
+    form input { flex: 1; min-width: 0; font-size: 16px; }
+
+    dialog {
+      width: min(440px, calc(100% - 24px));
+      max-height: 85vh;
+      color: var(--text);
+      background: #121a2d;
+      border: 1px solid rgba(180, 223, 255, 0.28);
+      border-radius: 20px;
+      padding: 20px;
+    }
+    dialog::backdrop { background: rgba(3, 5, 12, 0.7); }
+    dialog h2 { margin: 0; font-size: 18px; }
+    dialog h3 { margin: 20px 0 8px; font-size: 13px; color: var(--cyan); }
+    dialog p { margin: 6px 0; font-size: 13px; color: var(--muted); }
+    dialog label { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 8px 0; font-size: 14px; }
+    dialog select { max-width: 62%; }
+    dialog input[type="checkbox"] { width: 20px; min-height: 20px; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .head { display: flex; justify-content: space-between; align-items: center; }
+
+    body.calm .orb-wrap, body.calm .orb::before, body.calm .pupil { animation: none; }
+
+    @media (max-width: 860px) {
+      .shell { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 64px 0 16px; align-content: start; }
+      header { background: linear-gradient(#080b12 60%, transparent); }
+      .stage { min-height: 440px; }
+      .chat { height: 440px; }
+    }
+    @media (max-width: 480px) {
+      .orb-wrap { zoom: 0.72; }
+      .stage { min-height: 340px; }
+      .status { bottom: 4px; }
+      .badge { display: none; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .orb-wrap, .orb::before, .pupil { animation: none; }
+    }
+    dialog input[type="url"], dialog input[type="password"], dialog input[type="text"] { width: 62%; min-width: 0; font-size: 16px; }
+    [hidden] { display: none !important; }
+    .warn { color: #fcd34d; }
+    .msg { white-space: normal; }
+    .msg.user .body { white-space: pre-wrap; }
+    .msg p, .msg h4, .msg ul, .msg ol { margin: 4px 0; }
+    .msg ul, .msg ol { padding-left: 20px; }
+    .msg pre { overflow-x: auto; padding: 8px; border-radius: 8px; background: #060713; font-size: 12px; }
+    .msg a { color: var(--cyan); }
+    .msg small { display: block; margin-top: 6px; color: var(--muted); }
+    .msg button { min-height: 30px; margin-top: 6px; padding: 3px 10px; font-size: 12px; }
+    .msg iframe { width: 100%; height: 64px; border: 0; margin-top: 6px; }
+    .msg, .messages > * { flex-shrink: 0; }
+    .tools { justify-content: flex-end; margin-bottom: 6px; }
+    .tools button { min-height: 32px; padding: 3px 10px; font-size: 12px; }
+    .orb[data-state="tts-estimado"] .mouth { transition: height 80ms; }
+  </style>
+</head>
+<body>
+  <header>
+    <div><span class="brand">HARVEY</span><span class="badge">Sem login · conversa não é salva</span></div>
+    <button class="icon" id="openSettings" type="button" aria-label="Configurações" title="Configurações">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+    </button>
+  </header>
+
+  <main class="shell">
+    <section class="stage" aria-label="Avatar do Harvey">
+      <div class="orb-wrap">
+        <div class="orb" id="orb" data-state="idle" role="img" aria-label="Esfera do Harvey com dois olhos e uma boca">
+          <div class="eye left"><span class="pupil"></span></div>
+          <div class="eye right"><span class="pupil"></span></div>
+          <div class="mouth"></div>
+        </div>
+      </div>
+      <p class="status" id="status" aria-live="polite">Em repouso.</p>
+    </section>
+
+    <section class="chat" aria-label="Conversa">
+      <h1>Conversa</h1>
+      <div class="messages" id="messages" aria-live="polite">
+        <div class="msg"><b>Harvey</b>Olá! Sou o Harvey. Para conversar comigo, configure o Google Gemini na engrenagem.</div>
+      </div>
+      <div class="typing" id="typing" role="status"></div>
+      <div class="row tools"><button type="button" id="hush">Parar fala</button><button type="button" id="clear">Limpar conversa</button></div>
+      <form id="form">
+        <input id="input" autocomplete="off" maxlength="2000" placeholder="Digite sua mensagem" aria-label="Mensagem">
+        <button type="submit" id="send">Enviar</button>
+        <button type="button" id="cancel" hidden>Cancelar</button>
+      </form>
+      <noscript><p>Ative o JavaScript para usar o chat.</p></noscript>
+    </section>
+  </main>
+
+  <dialog id="settings" aria-labelledby="settingsTitle">
+    <div class="head"><h2 id="settingsTitle">Configurações</h2><button type="button" id="closeSettings">Fechar</button></div>
+
+    <h3>Google Gemini API</h3>
+    <p>Estado: <strong id="connection">Não configurado</strong></p>
+    <label>Conexão <select id="mode"><option value="backend">Backend seguro</option><option value="personal">Chave própria</option></select></label>
+    <div id="backendBox">
+      <label>Endereço <input type="url" id="backendUrl" placeholder="https://...workers.dev"></label>
+      <label>Código de acesso <input type="password" id="accessCode" autocomplete="off"></label>
+    </div>
+    <div id="personalBox" hidden>
+      <p class="warn"><b>Modo pessoal — chave própria no navegador (não recomendado para uso público).</b> O armazenamento local não protege a chave contra o navegador, scripts, extensões ou outras páginas publicadas em falamardoli.github.io. As requisições saem direto do navegador e podem expor a credencial.</p>
+      <label>Sua chave <input type="password" id="apiKey" autocomplete="off" spellcheck="false"></label>
+      <div class="row"><button type="button" id="reveal">Mostrar</button></div>
+    </div>
+    <div class="row"><button type="button" id="saveKey">Salvar</button><button type="button" id="testKey">Testar conexão</button><button type="button" id="removeKey">Remover</button></div>
+    <label>Modelo <select id="model"></select></label>
+    <label>Pesquisa <select id="search"><option value="auto">Automática</option><option value="always">Modo pesquisa</option><option value="off">Desligada (modo normal)</option></select></label>
+    <p>A pesquisa e a voz do Gemini podem gerar cobrança ou ter cota própria. No plano gratuito, o Google pode usar e revisar o que você envia: não envie dados sensíveis.</p>
+
+    <h3>Voz</h3>
+    <label>Ler respostas em voz alta <input type="checkbox" id="speak"></label>
+    <label>Motor <select id="engine"><option value="browser">Navegador</option><option value="gemini">Gemini TTS</option></select></label>
+    <label>Voz do navegador <select id="voice"></select></label>
+    <label>Velocidade <input type="range" id="rate" min="0.6" max="1.6" step="0.1" value="1"></label>
+    <label>Volume <input type="range" id="volume" min="0" max="1" step="0.1" value="1"></label>
+    <div class="row"><button type="button" id="testVoice">Testar voz</button></div>
+    <p>Voz do navegador: a boca é <b>estimada</b>. Gemini TTS: a boca segue o volume real do áudio. Velocidade vale só para a voz do navegador.</p>
+
+    <h3>Microfone e áudio</h3>
+    <div class="row">
+      <button type="button" id="mic">Ativar microfone</button>
+      <button type="button" id="signal">Sinal de teste</button>
+      <button type="button" id="pickFile">Abrir áudio</button>
+      <button type="button" id="stop">Parar</button>
+    </div>
+    <input type="file" id="file" accept="audio/*" hidden>
+    <p>O microfone só faz a esfera reagir ao volume; ainda não reconhece fala. Nada é gravado nem enviado. No sinal de teste e no arquivo, a boca segue o volume real.</p>
+    <p id="audioInfo" role="status"></p>
+
+    <h3>Interface</h3>
+    <label>Reduzir animações <input type="checkbox" id="calm"></label>
+
+    <h3>Integrações</h3>
+    <p>Gemini: veja a seção acima.<br>OpenAI e Claude: não integrados.<br>Login e memória (Supabase): não existem ainda.</p>
+    <p>Nunca coloque chaves privadas neste arquivo ou no GitHub: o GitHub Pages é público. Elas precisam ficar em um servidor protegido.</p>
+
+    <h3>Sobre</h3>
+    <p>HARVEY 0.2: chat com Google Gemini. As mensagens somem ao recarregar a página.</p>
+  </dialog>
+
+  <script src="./texto.js"></script>
+  <script src="./gemini.js"></script>
+  <script>
+    (function () {
+      "use strict";
+      var $ = function (id) { return document.getElementById(id); };
+      var orb = $("orb");
+
+      function setState(state, text) {
+        orb.dataset.state = state;
+        $("status").textContent = text || "Em repouso.";
+      }
+      function setLevel(value) { orb.style.setProperty("--level", value.toFixed(3)); }
+
+      /* Cada módulo inicia separado: se um falhar, os outros continuam. */
+      function start(name, init) {
+        try { init(); } catch (error) { console.error("[Harvey] módulo " + name + ":", error); }
+      }
+
+      function load(key, fallback) {
+        try { var v = localStorage.getItem("harvey." + key); return v === null ? fallback : v; }
+        catch (e) { return fallback; }
+      }
+      function save(key, value) {
+        try { localStorage.setItem("harvey." + key, value); } catch (e) { /* navegação privada */ }
+      }
+
+      var hasTTS = "speechSynthesis" in window && "SpeechSynthesisUtterance" in window;
+      var utterance = null;
+      var audioContext = null;
+      var release = null;
+      var session = 0;
+      var speechRequest = null;
+      var decay = null;
+      var memoryKeys = {}; // usado se o armazenamento do navegador estiver bloqueado
+      var audio = { unlock: function () {}, playSpeech: function () {} };
+
+      function stored(key) { return key in memoryKeys ? memoryKeys[key] : load(key, ""); }
+      function geminiSettings() {
+        return { mode: $("mode").value, key: stored("geminiKey"), backendUrl: stored("backendUrl"), accessCode: stored("accessCode") };
+      }
+      function warn(message) { $("typing").textContent = message; $("audioInfo").textContent = message; }
+
+      function stopAll() {
+        session += 1;
+        utterance = null;
+        if (speechRequest) speechRequest.abort();
+        speechRequest = null;
+        clearInterval(decay);
+        if (hasTTS) speechSynthesis.cancel();
+        if (release) release();
+        release = null;
+        setLevel(0);
+        $("mic").textContent = "Ativar microfone";
+        setState("idle");
+      }
+
+      function pickVoice() {
+        var voices = speechSynthesis.getVoices();
+        var wanted = $("voice").value;
+        var br = voices.filter(function (v) { return /^pt[-_]br/i.test(v.lang); });
+        return voices.filter(function (v) { return v.name === wanted; })[0] ||
+          br.filter(function (v) { return /natural|neural|online|google/i.test(v.name); })[0] || br[0];
+      }
+
+      function speakBrowser(text) {
+        if (!hasTTS) { warn("Este navegador não tem síntese de voz."); return; }
+        stopAll();
+        var mine = session;
+        var parts = HarveyText.splitForSpeech(text, 220);
+        var level = 0;
+        decay = setInterval(function () {
+          if (orb.dataset.state !== "tts-estimado") return;
+          level *= 0.7;
+          setLevel(level);
+        }, 60);
+        (function next() {
+          if (mine !== session) return;
+          if (!parts.length) { stopAll(); return; }
+          var current = new SpeechSynthesisUtterance(parts.shift());
+          utterance = current;
+          current.lang = "pt-BR";
+          var chosen = pickVoice();
+          if (chosen) { current.voice = chosen; current.lang = chosen.lang; }
+          current.rate = Number($("rate").value);
+          current.volume = Number($("volume").value);
+          current.onstart = function () { if (utterance === current && orb.dataset.state !== "tts-estimado") setState("tts", "Falando (boca estimada)."); };
+          current.onboundary = function () {
+            if (utterance !== current) return;
+            setState("tts-estimado", "Falando (boca estimada pelas palavras).");
+            level = 0.8;
+            setLevel(level);
+          };
+          current.onend = function () { if (utterance === current) next(); };
+          current.onerror = function (event) {
+            if (utterance !== current) return;
+            stopAll();
+            warn(event.error === "not-allowed" ? "O navegador bloqueou o áudio. Toque em Ouvir." : "Falha na voz do navegador.");
+          };
+          speechSynthesis.speak(current);
+        })();
+      }
+
+      /* Recebe o texto original e fala somente a versão limpa. */
+      function speak(original) {
+        var text = window.HarveyText ? HarveyText.cleanTextForSpeech(original) : "";
+        if (!text) return;
+        $("typing").textContent = "";
+        if ($("engine").value !== "gemini" || !window.HarveyGemini) { speakBrowser(text); return; }
+        stopAll();
+        var mine = session;
+        var request = speechRequest = new AbortController();
+        audio.unlock();
+        setState("processing", "Gerando a voz…");
+        HarveyGemini.speech(geminiSettings(), text.slice(0, 4000), request.signal).then(function (result) {
+          if (mine !== session) return;
+          speechRequest = null;
+          if (text.length > 4000) warn("A voz do Gemini leu apenas o começo da resposta.");
+          audio.playSpeech(result);
+        }).catch(function (error) {
+          if (mine !== session) return;
+          speakBrowser(text);
+          warn("Voz do Gemini indisponível: " + error.message + " Usando a voz do navegador.");
+        });
+      }
+
+      start("chat", function () {
+        var history = [];
+        var current = null;
+
+        function scroll() { $("messages").scrollTop = $("messages").scrollHeight; }
+        function make(parent, tag, text) {
+          var el = document.createElement(tag);
+          if (text !== undefined) el.textContent = text;
+          parent.appendChild(el);
+          return el;
+        }
+        function add(author, text, mine) {
+          var box = make($("messages"), "div");
+          box.className = mine ? "msg user" : "msg";
+          make(box, "b", author);
+          var body = make(box, "div", text);
+          body.className = "body";
+          scroll();
+          return { box: box, body: body };
+        }
+        function button(parent, label, action) {
+          var el = make(parent, "button", label);
+          el.type = "button";
+          el.addEventListener("click", action);
+        }
+        function link(parent, source) {
+          var el = make(make(parent, "li"), "a", source.title);
+          el.href = source.uri;
+          el.target = "_blank";
+          el.rel = "noopener noreferrer";
+        }
+        function decorate(message, result, search) {
+          if (result.notice) make(message.box, "small", result.notice);
+          if (result.searched) {
+            make(message.box, "small", result.sources.length ? "Pesquisado no Google. Fontes:" : "Pesquisado no Google. A API não devolveu links de fontes.");
+            if (result.sources.length) {
+              var list = make(message.box, "ol");
+              result.sources.forEach(function (source) { link(list, source); });
+            }
+            if (result.suggestions) {
+              // Sugestões de Pesquisa exigidas pelo Google, isoladas e sem permissão de script
+              var frame = document.createElement("iframe");
+              frame.title = "Sugestões de pesquisa do Google";
+              frame.setAttribute("sandbox", "allow-popups allow-popups-to-escape-sandbox");
+              frame.srcdoc = '<base target="_blank">' + result.suggestions;
+              message.box.appendChild(frame);
+            }
+          } else if (search !== "off") {
+            make(message.box, "small", "Esta resposta não usou pesquisa na internet.");
+          }
+          button(message.box, "Ouvir", function () { speak(result.text); });
+        }
+
+        function busy(on) {
+          $("send").disabled = on;
+          $("send").hidden = on;
+          $("cancel").hidden = !on;
+        }
+
+        function ask(text) {
+          if (current) return;
+          if (!window.HarveyGemini || !window.HarveyText) {
+            add("Harvey", "Os arquivos gemini.js e texto.js não carregaram. Confira se estão no repositório, ao lado do index.html.");
+            return;
+          }
+          var request = current = new AbortController();
+          var search = $("search").value;
+          stopAll();
+          if ($("speak").checked) audio.unlock();
+          busy(true);
+          $("typing").textContent = "Harvey está pensando…";
+          setState("processing", "Processando…");
+          var reply = add("Harvey", "…");
+          HarveyGemini.chat({
+            settings: geminiSettings(), model: $("model").value, search: search, signal: request.signal,
+            history: history.concat([{ role: "user", text: text }]),
+            onText: function (partial) { if (current === request) { reply.body.textContent = partial; scroll(); } }
+          }).then(function (result) {
+            if (current !== request) return;
+            history.push({ role: "user", text: text }, { role: "model", text: result.text });
+            history = history.slice(-40);
+            HarveyText.renderMarkdown(reply.body, result.text);
+            decorate(reply, result, search);
+            $("typing").textContent = "";
+            if (orb.dataset.state === "processing") setState("idle");
+            if ($("speak").checked) {
+              try { speak(result.text); } catch (error) { console.error(error); setState("idle"); }
+            }
+            scroll();
+          }).catch(function (error) {
+            if (current !== request) return;
+            var cancelled = error.code === "CANCEL";
+            reply.body.textContent = error.code ? error.message : "Algo deu errado ao processar a resposta.";
+            if (!cancelled) button(reply.box, "Tentar novamente", function () { if (!current) { reply.box.remove(); ask(text); } });
+            $("typing").textContent = "";
+            setState(cancelled ? "idle" : "error", cancelled ? "" : "Não consegui responder.");
+            scroll();
+          }).then(function () {
+            if (current === request) { current = null; busy(false); }
+          });
+        }
+
+        $("form").addEventListener("submit", function (event) {
+          event.preventDefault();
+          var text = $("input").value.trim();
+          if (!text || current) return;
+          add("Você", text, true);
+          $("input").value = "";
+          ask(text);
+        });
+        $("cancel").addEventListener("click", function () { if (current) current.abort(); });
+        $("hush").addEventListener("click", stopAll);
+        $("clear").addEventListener("click", function () {
+          if (current) current.abort();
+          current = null;
+          busy(false);
+          history = [];
+          stopAll();
+          $("typing").textContent = "";
+          $("messages").textContent = "";
+          add("Harvey", "Conversa apagada.");
+        });
+      });
+
+      start("gemini", function () {
+        var models = HarveyGemini.CONFIG.models;
+        var test = null;
+        [[models.principal, "3.8 Flash (padrão)"], [models.rapido, "3.5 Flash-Lite (rápido)"], [models.complexo, "4 Argon (complexo)"], [models.alternativo, "3.6 Flash (alternativo)"]]
+          .forEach(function (m) { $("model").add(new Option(m[1], m[0])); });
+
+        function status(text) { $("connection").textContent = text; }
+        function refresh() {
+          if (test) test.abort();
+          test = null;
+          var personal = $("mode").value === "personal";
+          $("personalBox").hidden = !personal;
+          $("backendBox").hidden = personal;
+          $("apiKey").placeholder = stored("geminiKey") ? "Chave salva (oculta)" : "Cole sua chave";
+          $("accessCode").placeholder = stored("accessCode") ? "Código salvo (oculto)" : "Código do backend";
+          $("backendUrl").value = stored("backendUrl");
+          status(HarveyGemini.isConfigured(geminiSettings()) ? "Configurado, não testado" : "Não configurado");
+        }
+        ["mode", "model", "search", "engine"].forEach(function (id) {
+          var saved = load(id, "");
+          if (saved) $(id).value = saved;
+          if (!$(id).value) $(id).selectedIndex = 0;
+          $(id).addEventListener("change", function () { save(id, $(id).value); if (id === "mode" || id === "model") refresh(); });
+        });
+
+        function keep(key, value) {
+          memoryKeys[key] = value;
+          save(key, value);
+          if (load(key, null) === value) delete memoryKeys[key];
+        }
+        function drop(key) {
+          delete memoryKeys[key];
+          try { localStorage.removeItem("harvey." + key); } catch (e) { /* armazenamento bloqueado */ }
+        }
+        function hide() { $("apiKey").type = "password"; $("reveal").textContent = "Mostrar"; }
+        function commit() {
+          if ($("mode").value === "personal") {
+            var key = $("apiKey").value.trim();
+            if (key) keep("geminiKey", key);
+            $("apiKey").value = "";
+            hide();
+          } else {
+            keep("backendUrl", $("backendUrl").value.trim());
+            var code = $("accessCode").value.trim();
+            if (code) keep("accessCode", code);
+            $("accessCode").value = "";
+          }
+          refresh();
+        }
+        $("saveKey").addEventListener("click", commit);
+        $("reveal").addEventListener("click", function () {
+          var show = $("apiKey").type === "password";
+          $("apiKey").type = show ? "text" : "password";
+          $("reveal").textContent = show ? "Ocultar" : "Mostrar";
+        });
+        $("removeKey").addEventListener("click", function () {
+          if ($("mode").value === "personal") drop("geminiKey");
+          else { drop("backendUrl"); drop("accessCode"); }
+          $("apiKey").value = $("accessCode").value = "";
+          hide();
+          refresh();
+        });
+        $("testKey").addEventListener("click", function () {
+          var typed = $("mode").value === "personal" ? $("apiKey").value : $("accessCode").value || $("backendUrl").value.trim() !== stored("backendUrl");
+          if (typed) commit();
+          if (test) test.abort();
+          var mine = test = new AbortController();
+          status("Conectando…");
+          HarveyGemini.testConnection(geminiSettings(), $("model").value, mine.signal).then(function () {
+            if (test === mine) status("Conectado");
+          }).catch(function (error) {
+            if (test !== mine) return;
+            var titles = { CONFIG: "Não configurado", KEY: "Chave inválida", ACCESS: "Acesso recusado", QUOTA: "Limite atingido", MODEL: "Modelo indisponível" };
+            status((titles[error.code] || "Erro de conexão") + ". " + error.message);
+          });
+        });
+        refresh();
+      });
+
+      start("configurações", function () {
+        var dialog = $("settings");
+        $("openSettings").addEventListener("click", function () {
+          if (dialog.showModal) dialog.showModal(); else dialog.setAttribute("open", "");
+        });
+        $("closeSettings").addEventListener("click", function () {
+          if (dialog.close) dialog.close(); else dialog.removeAttribute("open");
+        });
+        $("speak").checked = load("speak", "false") === "true";
+        $("calm").checked = load("calm", "false") === "true";
+        $("rate").value = load("rate", "1");
+        $("volume").value = load("volume", "1");
+        document.body.classList.toggle("calm", $("calm").checked);
+        ["speak", "calm", "rate", "volume"].forEach(function (id) {
+          $(id).addEventListener("change", function () {
+            save(id, $(id).type === "checkbox" ? $(id).checked : $(id).value);
+            document.body.classList.toggle("calm", $("calm").checked);
+          });
+        });
+      });
+
+      start("voz", function () {
+        if (!hasTTS) {
+          ["voice", "rate"].forEach(function (id) { $(id).disabled = true; });
+          $("testVoice").addEventListener("click", function () { speak("Estou aqui! Como posso ajudar?"); });
+          return;
+        }
+        function fill() {
+          var wanted = load("voice", "");
+          $("voice").textContent = "";
+          $("voice").add(new Option("Padrão do navegador", ""));
+          speechSynthesis.getVoices()
+            .filter(function (v) { return v.lang.toLowerCase().indexOf("pt") === 0; })
+            .forEach(function (v) { $("voice").add(new Option(v.name, v.name, false, v.name === wanted)); });
+        }
+        fill();
+        speechSynthesis.onvoiceschanged = fill;
+        $("voice").addEventListener("change", function () { save("voice", $("voice").value); });
+        $("testVoice").addEventListener("click", function () { speak("Estou aqui! Como posso ajudar?"); });
+      });
+
+      start("áudio", function () {
+        function context() {
+          var Ctx = window.AudioContext || window.webkitAudioContext;
+          if (!Ctx) throw new Error("Este navegador não analisa áudio.");
+          if (!audioContext || audioContext.state === "closed") audioContext = new Ctx();
+          return audioContext.resume().then(function () { return audioContext; });
+        }
+
+        function watch(ctx, source) {
+          var analyser = ctx.createAnalyser();
+          analyser.fftSize = 1024;
+          source.connect(analyser);
+          var data = new Uint8Array(analyser.fftSize);
+          var level = 0;
+          var frame = 0;
+          (function tick() {
+            analyser.getByteTimeDomainData(data);
+            var sum = 0;
+            for (var i = 0; i < data.length; i++) { var s = (data[i] - 128) / 128; sum += s * s; }
+            var target = Math.min(1, Math.max(0, (Math.sqrt(sum / data.length) - 0.012) / 0.24));
+            level += (target - level) * (target > level ? 0.6 : 0.25);
+            setLevel(level);
+            frame = requestAnimationFrame(tick);
+          })();
+          return { analyser: analyser, end: function () { cancelAnimationFrame(frame); source.disconnect(); analyser.disconnect(); } };
+        }
+
+        function fail(mine, message) {
+          if (mine !== session) return;
+          stopAll();
+          $("audioInfo").textContent = message;
+          setState("error", message);
+        }
+
+        function begin() { stopAll(); $("audioInfo").textContent = ""; return session; }
+
+        audio.unlock = function () { try { context().catch(function () {}); } catch (e) { /* sem Web Audio */ } };
+        audio.playSpeech = function (result) {
+          play(function (ctx) {
+            var bytes = result.bytes;
+            var wav = String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]) === "RIFF";
+            if (wav || !/l16|pcm/i.test(result.mimeType)) return ctx.decodeAudioData(bytes.buffer);
+            var view = new DataView(bytes.buffer);
+            var buffer = ctx.createBuffer(1, Math.floor(bytes.length / 2), 24000);
+            var data = buffer.getChannelData(0);
+            for (var i = 0; i < data.length; i++) data[i] = view.getInt16(i * 2, true) / 32768;
+            return buffer;
+          }, Number($("volume").value));
+        };
+
+        function play(makeBuffer, volume) {
+          var mine = begin();
+          Promise.resolve().then(context).then(function (ctx) {
+            return Promise.resolve(makeBuffer(ctx)).then(function (buffer) {
+              if (mine !== session) return;
+              var node = ctx.createBufferSource();
+              node.buffer = buffer;
+              var meter = watch(ctx, node);
+              var gain = ctx.createGain();
+              gain.gain.value = volume === undefined ? 1 : volume;
+              meter.analyser.connect(gain);
+              gain.connect(ctx.destination);
+              release = function () { node.onended = null; node.stop(); meter.end(); gain.disconnect(); };
+              node.onended = stopAll;
+              node.start();
+              setState("speaking", "Reproduzindo áudio.");
+              $("audioInfo").textContent = "Reproduzindo. Feche o painel para ver a boca.";
+            });
+          }).catch(function (error) { console.error(error); fail(mine, "Não consegui reproduzir esse áudio."); });
+          setTimeout(function () {
+            if (mine === session && audioContext && audioContext.state === "suspended") fail(mine, "O navegador bloqueou o áudio. Toque em Ouvir.");
+          }, 1500);
+        }
+
+        $("signal").addEventListener("click", function () {
+          play(function (ctx) {
+            var rate = ctx.sampleRate;
+            var buffer = ctx.createBuffer(1, rate * 4, rate);
+            var data = buffer.getChannelData(0);
+            for (var i = 0; i < data.length; i++) {
+              var t = i / rate;
+              data[i] = Math.sin(2 * Math.PI * 200 * t) * 0.4 * Math.abs(Math.sin(Math.PI * 2.5 * t));
+            }
+            return buffer;
+          });
+        });
+
+        $("pickFile").addEventListener("click", function () { $("file").click(); });
+        $("file").addEventListener("change", function () {
+          var file = $("file").files[0];
+          $("file").value = "";
+          if (!file) return;
+          play(function (ctx) { return file.arrayBuffer().then(function (bytes) { return ctx.decodeAudioData(bytes); }); });
+        });
+
+        $("mic").addEventListener("click", function () {
+          if ($("mic").textContent === "Desativar microfone") { stopAll(); return; }
+          var mine = begin();
+          if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            fail(mine, "Microfone indisponível neste navegador ou endereço.");
+            return;
+          }
+          navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+            var off = function () { stream.getTracks().forEach(function (t) { t.stop(); }); };
+            if (mine !== session) { off(); return; }
+            release = off;
+            return context().then(function (ctx) {
+              if (mine !== session) { off(); return; }
+              var meter = watch(ctx, ctx.createMediaStreamSource(stream));
+              release = function () { meter.end(); off(); };
+              $("mic").textContent = "Desativar microfone";
+              setState("listening", "Microfone ativo.");
+              $("audioInfo").textContent = "Microfone ativo.";
+            });
+          }).catch(function (error) {
+            console.error(error);
+            fail(mine, error.name === "NotAllowedError" ? "Permissão do microfone negada." : "Não foi possível usar o microfone.");
+          });
+        });
+      });
+
+      $("stop").addEventListener("click", stopAll);
+      window.addEventListener("pagehide", stopAll);
+    })();
+  </script>
+</body>
+</html>
